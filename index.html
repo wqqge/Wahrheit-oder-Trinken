@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Party-Spiel: Wahrheit oder Trinken</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        h1 { margin-top: 0; font-size: 2rem; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 10px;
+            border: none;
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
+        input { background: rgba(255,255,255,0.9); color: #333; }
+        button {
+            background: #ff4757;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        button:hover { background: #ff6b81; transform: translateY(-2px); }
+        button:active { transform: translateY(0); }
+        .player-list {
+            text-align: left;
+            margin: 15px 0;
+            max-height: 120px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 8px;
+        }
+        .player-tag {
+            display: inline-block;
+            background: rgba(255,255,255,0.2);
+            padding: 5px 10px;
+            margin: 3px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+        }
+        #game-area { display: none; }
+        .display-box {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        #player-display { font-size: 1.5rem; font-weight: bold; color: #ffdd59; margin-bottom: 10px; text-transform: uppercase; }
+        #question-display { font-size: 1.2rem; line-height: 1.4; }
+        .secondary-btn { background: #2ed573; }
+        .secondary-btn:hover { background: #2bcbba; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="setup-area">
+        <h1>🍻 Party-Spiel</h1>
+        <p>Trage die Namen der Spieler ein:</p>
+        <input type="text" id="player-input" placeholder="Name eingeben..." onkeypress="handleKeyPress(event)">
+        <button onclick="addPlayer()">Spieler hinzufügen</button>
+        <div class="player-list" id="player-list">Noch keine Spieler eingetragen.</div>
+        <button class="secondary-btn" onclick="startGame()">Spiel starten! 🚀</button>
+    </div>
+
+    <div id="game-area">
+        <h1>Wer ist dran?</h1>
+        <div class="display-box">
+            <div id="player-display">Laden...</div>
+            <div id="question-display">Bist du bereit?</div>
+        </div>
+        <button onclick="nextTurn()">Nächste Frage 🎲</button>
+        <p style="font-size: 0.8rem; color: #ccc; margin-top: 15px;">Beantworten oder einen Schluck trinken! 🍹</p>
+    </div>
+</div>
+
+<script>
+    // Alle 100 Fragen aus beiden Listen zusammengefasst
+    const FRAGEN_POOL = [
+        "Wen aus dieser Runde findest du am attraktivsten?",
+        "Hattest du schon einmal einen heimlichen Crush?",
+        "Wer war dein erster Kuss?",
+        "Warst du schon einmal unglücklich verliebt?",
+        "Hast du schon einmal jemanden geküsst, den du gerade erst kennengelernt hast?",
+        "Was war dein peinlichstes Dating-Erlebnis?",
+        "Hast du schon einmal jemanden angelogen, um Eindruck zu machen?",
+        "Was ist dein größter Turn-on?",
+        "Was ist dein größter Turn-off?",
+        "Hast du schon einmal eine Nachricht bereut, die du verschickt hast?",
+        "Hast du schon einmal jemanden geghostet?",
+        "Wurdest du schon einmal geghostet?",
+        "Würdest du mit einer Person aus dieser Runde ausgehen?",
+        "Wer ist deine berühmte Traumfrau oder dein Traummann?",
+        "Was war dein romantischstes Erlebnis?",
+        "Hast du schon einmal jemanden heimlich beobachtet, weil du ihn attraktiv fandest?",
+        "Wie viele Beziehungen hattest du bisher?",
+        "Hast du schon einmal jemanden geküsst, dessen Namen du vergessen hast?",
+        "Was war dein schlimmster Kuss?",
+        "Hast du schon einmal einen Flirt bereut?",
+        "Hast du schon einmal mit jemandem geflirtet, obwohl du vergeben warst?",
+        "Was war dein aufregendstes Date?",
+        "Würdest du jemanden küssen, den du erst heute kennengelernt hast?",
+        "Hast du schon einmal Gefühle für einen Freund oder eine Freundin entwickelt?",
+        "Was ist das Mutigste, das du aus Liebe getan hast?",
+        "Hattest du schon einmal ein Blind Date?",
+        "Hast du schon einmal jemanden absichtlich eifersüchtig gemacht?",
+        "Wer war deine letzte Schwärmerei?",
+        "Hast du schon einmal jemanden geküsst, obwohl du es eigentlich nicht wolltest?",
+        "Was findest du an einer Person zuerst attraktiv?",
+        "Hast du schon einmal jemanden aus der Arbeit oder Schule gut gefunden?",
+        "Hattest du schon einmal eine Fernbeziehung?",
+        "Was wäre dein perfektes Date?",
+        "Hast du schon einmal einen Liebesbrief geschrieben?",
+        "Hast du schon einmal ein Kompliment bekommen, das du nie vergessen hast?",
+        "Welche Eigenschaft ist dir in einer Beziehung am wichtigsten?",
+        "Hast du schon einmal jemanden heimlich gestalkt (Social Media)?",
+        "Hast du schon einmal jemanden aus Versehen beim falschen Namen genannt?",
+        "Warst du schon einmal eifersüchtig?",
+        "Was war deine größte Liebesenttäuschung?",
+        "Hast du schon einmal mit deinem Ex Kontakt aufgenommen?",
+        "Hast du schon einmal einen Kuss bereut?",
+        "Würdest du einer Ex-Partnerin oder einem Ex-Partner noch eine Chance geben?",
+        "Was ist dein größtes Geheimnis in Sachen Liebe?",
+        "Hast du schon einmal von jemandem geträumt, den du kennest?",
+        "Was ist das Verrückteste, das du aus Verliebtheit getan hast?",
+        "Würdest du eher nach Aussehen oder Charakter wählen?",
+        "Wer aus dieser Runde hätte deiner Meinung nach die besten Flirtkünste?",
+        "Was war dein peinlichsten Flirt-Moment?",
+        "Welche Frage hoffst du, dass dir heute niemand stellt?",
+        "Hattest du schon einmal Sex am ersten Date?",
+        "Wo hattest du bisher den ungewöhnlichsten Ort für Sex?",
+        "Hast du schon einmal einen Seitensprung gehabt?",
+        "Wurdest du schon einmal beim Sex überrascht?",
+        "Hast du schon einmal einen Fake-Orgasmus vorgetäuscht?",
+        "Hast du schon einmal mit einer Person geschlafen, deren Namen du kaum kanntest?",
+        "Wie wichtig ist dir guter Sex in einer Beziehung?",
+        "Hast du schon einmal Sex bereut?",
+        "Hast du schon einmal mit einer vergebenen Person geschlafen?",
+        "Hattest du schon einmal eine Affäre?",
+        "Hast du schon einmal Freunde mit gewissen Vorzügen (Friends with Benefits) gehabt?",
+        "Hast du schon einmal Sex im Urlaub?",
+        "Hast du schon einmal einen Sextraum über eine bekannte Person gehabt?",
+        "Hast du schon einmal Nacktbilder verschickt?",
+        "Hast du schon einmal Nacktbilder bekommen, ohne danach gefragt zu haben?",
+        "Hast du schon einmal Sex im Freien gehabt?",
+        "Hattest du schon einmal einen Urlaubsflirt mit mehr?",
+        "Was ist dir beim Sex am wichtigsten?",
+        "Würdest du lieber morgens oder abends Sex haben?",
+        "Hast du schon einmal jemanden wegen schlechtem Sex verlassen?",
+        "Hast du schon einmal mit einem Ex geschlafen?",
+        "Hattest du schon einmal Sex in einem Auto?",
+        "Hast du schon einmal einen Crush nur wegen der Ausstrahlung gehabt?",
+        "Wie lange war deine längste sexfreie Zeit?",
+        "Hast du schon einmal mit jemandem geschlafen, den du online kennengelernt hast?",
+        "Würdest du lieber Licht an oder aus haben?",
+        "Hast du schon einmal einen peinlichen Moment beim Sex erlebt?",
+        "Hast du schon einmal Sex in einer Beziehung geheim gehalten?",
+        "Hattest du schon einmal einen Sommerflirt mit Sex?",
+        "Würdest du lieber spontan oder geplant intim werden?",
+        "Hast du schon einmal jemanden nur für Sex getroffen?",
+        "Hattest du schon einmal Angst vor dem ersten Mal mit einer Person?",
+        "Hast du schon einmal Sex in einem Hotel gehabt?",
+        "Hast du schon einmal einen One-Night-Stand wiederholt?",
+        "Hast du schon einmal mit einer älteren Person geschlafen?",
+        "Hast du schon einmal mit einer jüngeren volljährigen Person geschlafen?",
+        "Hast du schon einmal Sex während einer Party?",
+        "Hast du schon einmal eine sexuelle Fantasie gehabt, die du nie umgesetzt hast?",
+        "Hast du schon einmal jemanden wegen seiner Stimme attraktiv gefunden?",
+        "Hast du schon einmal jemanden nur wegen seiner Ausstrahlung geküsst oder mehr?",
+        "War dir Sex oder Liebe zuerst wichtiger?",
+        "Hast du schon einmal aus Eifersucht Sex gehabt?",
+        "Hast du schon einmal mit jemandem geschlafen, den deine Freunde kannten?",
+        "Hast du schon einmal einen Ex nur wegen des Sex vermisst?",
+        "Würdest du lieber lange Vorspiele oder spontane Leidenschaft bevorzugen?",
+        "Hast du schon einmal eine Verabredung nur wegen Sex zugesagt?",
+        "Hattest du schon einmal Sex an deinem Geburtstag?",
+        "Hast du schon einmal jemanden nach einer gemeinsamen Nacht direkt wiedersehen wollen?",
+        "Hast du schon einmal jemanden wegen schlechter Hygiene abgewiesen?",
+        "Welche sexuelle Erfahrung würdest du gerne noch machen?"
+    ];
+
+    let spieler = [];
+    let verfuegbareFragen = [...FRAGEN_POOL];
+
+    function handleKeyPress(event) {
+        if (event.key === "Enter") addPlayer();
+    }
+
+    function addPlayer() {
+        const input = document.getElementById('player-input');
+        const name = input.value.trim();
+        if (name) {
+            spieler.push(name);
+            input.value = '';
+            updatePlayerList();
+        }
+    }
+
+    function updatePlayerList() {
+        const listDiv = document.getElementById('player-list');
+        if (spieler.length === 0) {
+            listDiv.innerHTML = "Noch keine Spieler eingetragen.";
+            return;
+        }
+        listDiv.innerHTML = spieler.map(p => `<span class="player-tag">👤 ${p}</span>`).join('');
+    }
+
+    function startGame() {
+        if (spieler.length < 2) {
+            alert("Bitte trage mindestens 2 Spieler ein!");
+            return;
+        }
+        document.getElementById('setup-area').style.display = 'none';
+        document.getElementById('game-area').style.display = 'block';
+        nextTurn();
+    }
+
+    function nextTurn() {
+        if (verfuegbareFragen.length === 0) {
+            verfuegbareFragen = [...FRAGEN_POOL];
+            alert("Alle 100 Fragen wurden einmal gestellt. Wir mischen den Pool neu!");
+        }
+
+        const randomPlayer = spieler[Math.floor(Math.random() * spieler.length)];
+        const questionIndex = Math.floor(Math.random() * verfuegbareFragen.length);
+        const randomQuestion = verfuegbareFragen[questionIndex];
+
+        verfuegbareFragen.splice(questionIndex, 1);
+
+        document.getElementById('player-display').innerText = randomPlayer;
+        document.getElementById('question-display').innerText = randomQuestion;
+    }
+</script>
+
+</body>
+</html>
